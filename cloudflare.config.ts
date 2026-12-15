@@ -1,7 +1,6 @@
 import { bindings, defineConfig, exports } from 'cf/config';
 
 export default defineConfig(({ mode }) => ({
-  accountId: '87dcd4ca462607282d6b749c5386ad2b',
   worker: {
     name: 'since-until',
     entrypoint: './worker/index.ts',
