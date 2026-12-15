@@ -28,6 +28,36 @@
   var revision = 0;
   var loadSequence = 0;
   var sharedClockUnavailable = false;
+  var turnstileScript;
+  var turnstileWidget;
+
+  async function verifyVisitor() {
+    var response = await fetch('/api/config');
+    if (!response.ok) throw new Error('Verification unavailable');
+    var config = await response.json();
+    if (!turnstileScript) {
+      turnstileScript = new Promise(function (resolve, reject) {
+        var script = document.createElement('script');
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        script.onload = resolve;
+        script.onerror = function () { script.remove(); turnstileScript = null; reject(new Error('Verification unavailable')); };
+        document.head.appendChild(script);
+      });
+    }
+    await turnstileScript;
+    return new Promise(function (resolve, reject) {
+      var timer = setTimeout(function () { reject(new Error('Verification timed out')); }, 120000);
+      var fail = function () { clearTimeout(timer); reject(new Error('Verification failed')); };
+      turnstileWidget = window.turnstile.render('#turnstile', {
+        sitekey: config.sitekey,
+        action: 'save_clock',
+        appearance: 'interaction-only',
+        callback: function (token) { clearTimeout(timer); resolve(token); },
+        'error-callback': fail,
+        'expired-callback': fail,
+      });
+    });
+  }
 
   function defaultModes() {
     var modes = {};
@@ -230,9 +260,13 @@
     try {
       var url = savedShare;
       if (!url) {
+        els.shareStatus.textContent = 'Verifying…';
+        var token = await verifyVisitor();
+        if (sharingRevision !== revision) throw new Error('Clock changed');
+        els.shareStatus.textContent = 'Saving link…';
         var response = await fetch('/api/clocks', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-turnstile-token': token },
           body: snapshot
         });
         if (!response.ok) throw new Error('Unable to save');
@@ -260,6 +294,10 @@
       els.shareUrl.select();
       els.shareStatus.textContent = 'Could not save a short link. You can copy the full link above, or try again online.';
     } finally {
+      if (turnstileWidget !== undefined && window.turnstile) {
+        window.turnstile.remove(turnstileWidget);
+        turnstileWidget = undefined;
+      }
       els.shareButton.disabled = false;
     }
   });

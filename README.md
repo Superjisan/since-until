@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://127.0.0.1:8787](http://127.0.0.1:8787).  `npm run dev` applies pending migrations to a local SQLite database before starting Vite and the Cloudflare Worker runtime.  No Cloudflare login is needed for local development.  Database files persist under `.cloudflare/state/`, which Git ignores.  Development disables service-worker caching so source changes are visible after reloading.
+Open [http://127.0.0.1:8787](http://127.0.0.1:8787).  `npm run dev` applies pending migrations to a local SQLite database before starting Vite and the Cloudflare Worker runtime.  No Cloudflare login is needed to start local development.  Saving new links requires the real Turnstile secret in an ignored `.dev.vars` file as `TURNSTILE_SECRET=...`; the widget allows localhost and 127.0.0.1.  Keep the secret out of source control.  Database files persist under `.cloudflare/state/`, which Git ignores.  Development disables service-worker caching so source changes are visible after reloading.
 
 Use a different port with `npm run dev -- --port 9000`.  Keep the same hostname when testing links: `localhost` and `127.0.0.1` are different browser origins.
 
@@ -57,7 +57,7 @@ Cloudflare selects the account from your authenticated profile.  If your credent
 npx cf d1 migrations apply 5d5fa3be-4ca8-4efd-8858-0950acdf13bf
 npm test
 npm run deploy:check
-npm run deploy
+npm run deploy -- --secrets-file .dev.vars.production
 ```
 
 `npm run deploy:check` packages and previews deployment without publishing it.  Remote migrations change the production database; local development always uses a separate database ID.  Future deployments reuse the existing database and apply any new migrations before publishing.  To deploy a separate copy in another account, select that account through your profile or `CLOUDFLARE_ACCOUNT_ID`, create its database with `npx cf d1 create --name since-until-clocks`, and update the production database ID and domain in `cloudflare.config.ts` first.
@@ -73,3 +73,7 @@ Use the Workers Free plan to stay within free allowances.  Static asset requests
 - Save requests are limited to 10 per minute per IP per Cloudflare location.  Identical clock snapshots reuse their existing link without inserting another record.  SQLite triggers atomically cap new clocks at 1,000 per UTC day and 100,000 total.  When a cap is reached, new clocks cannot be saved, but existing clocks can still be opened or shared.  These limits reduce storage abuse; they do not eliminate denial-of-service risk or the platform's request limits.
 - Existing URL-hash links continue to work.  If saving fails, the app offers a full hash link that does not require the database.
 - Production caches the app for offline use and stores successfully opened clocks separately by link ID.  Previously opened saved clocks can be viewed offline; creating saved links requires a connection.  Bump `CACHE_NAME` in `sw.js` when assets change.
+
+## Bot verification
+
+New saves require Cloudflare Turnstile verification with action `save_clock`.  Production accepts tokens only for `sinceuntil.com`; development accepts only `localhost` and `127.0.0.1`.  The secret lives in the Worker secret binding `TURNSTILE_SECRET` and ignored local env files.  When first deploying or rotating the secret, supply an ignored dotenv/JSON file with `--secrets-file`.  Viewing existing clocks and copying an already saved link do not require a challenge.  Automated tests mock Siteverify and verify rejection before database writes; live validation must use real tokens.

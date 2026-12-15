@@ -12,13 +12,25 @@ config.manifest = { mainModule: 'index.js', modules: {
 config.env.DB = { type: 'd1', id: 'test-clocks' };
 config.assets.directory = `${output}/assets`;
 config.assets.hasUserWorker = true;
-const mf = new Miniflare({ workers: [{ config, dev: { stripCfConnectingIp: false } }] });
+config.env.TURNSTILE_SECRET = { type: 'text', value: 'test-only-secret' };
+const usedTokens = new Set();
+const mf = new Miniflare({ workers: [{ config, dev: { stripCfConnectingIp: false, outboundService: {
+  type: 'fetcher', handler: async (request) => {
+    assert.equal(request.url, 'https://challenges.cloudflare.com/turnstile/v0/siteverify');
+    const fields = new URLSearchParams(await request.text());
+    assert.equal(fields.get('secret'), 'test-only-secret');
+    const token = fields.get('response');
+    const success = token?.startsWith('valid-') && !usedTokens.has(token);
+    usedTokens.add(token);
+    return Response.json({ success, action: token === 'valid-wrong-action' ? 'other' : 'save_clock', hostname: token === 'valid-localhost' ? 'localhost' : 'sinceuntil.com' });
+  },
+} } }] });
 let ip = 0;
 const modes = { years: 'show', months: 'auto', days: 'auto', hours: 'hide', minutes: 'auto', seconds: 'show' };
 const clock = { name: 'Launch <script> & friends', target: Date.parse('2029-01-20T12:00:07.123-05:00'), modes };
 const create = (value = clock, headers = {}) => mf.dispatchFetch('https://sinceuntil.com/api/clocks', {
   method: 'POST',
-  headers: { 'content-type': 'application/json', 'cf-connecting-ip': `192.0.2.${++ip}`, ...headers },
+  headers: { 'content-type': 'application/json', 'cf-connecting-ip': `192.0.2.${++ip}`, 'x-turnstile-token': `valid-${ip}`, ...headers },
   body: JSON.stringify(value),
 });
 
@@ -139,4 +151,15 @@ test('only public assets are served', async () => {
   for (const path of ['/worker/index.ts', '/migrations/0001_clocks.sql', '/package.json', '/.git/config']) {
     assert.equal((await mf.dispatchFetch(`https://sinceuntil.com${path}`)).status, 404);
   }
+});
+
+test('bot verification rejects missing, invalid, replayed, wrong-action, and localhost tokens before database writes', async () => {
+  const db = await mf.getD1Database('DB');
+  const before = await db.prepare('SELECT total_count FROM clock_save_limits').first();
+  for (const token of ['', 'bad', 'valid-wrong-action', 'valid-localhost']) {
+    assert.equal((await create(clock, { 'x-turnstile-token': token })).status, 403);
+  }
+  assert.equal((await create(clock, { 'x-turnstile-token': 'valid-once' })).status, 200);
+  assert.equal((await create(clock, { 'x-turnstile-token': 'valid-once' })).status, 403);
+  assert.deepEqual(await db.prepare('SELECT total_count FROM clock_save_limits').first(), before);
 });

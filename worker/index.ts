@@ -54,6 +54,7 @@ export default {
     }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     try {
+      if (url.pathname === '/api/config' && request.method === 'GET') return json({ sitekey: env.TURNSTILE_SITEKEY });
       if (url.pathname === '/api/clocks') {
         if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405, { allow: 'POST' });
         const origin = request.headers.get('origin');
@@ -66,6 +67,21 @@ export default {
         if (body === OVERSIZED) return json({ error: 'Request is too large' }, 413);
         const clock = validateClock(body);
         if (!clock) return json({ error: 'Invalid clock. Choose a valid name, date, and units.' }, 400);
+        const token = request.headers.get('x-turnstile-token');
+        if (!token || token.length > 2048 || !env.TURNSTILE_SECRET) return json({ error: 'Please complete bot verification.' }, 403);
+        let verified = false;
+        try {
+          const fields = new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: token });
+          const ip = request.headers.get('cf-connecting-ip');
+          if (ip) fields.set('remoteip', ip);
+          const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+            method: 'POST', body: fields, signal: AbortSignal.timeout(10000),
+          });
+          const result = await response.json<{ success: boolean; hostname: string; action: string }>();
+          verified = response.ok && result.success === true && result.action === 'save_clock' &&
+            env.TURNSTILE_HOSTNAMES.split(',').includes(result.hostname);
+        } catch {}
+        if (!verified) return json({ error: 'Bot verification failed. Please try again.' }, 403);
         const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(clock)));
         const fingerprint = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
         const existing = await env.DB.prepare('SELECT id FROM clocks WHERE fingerprint = ?').bind(fingerprint).first<{ id: string }>();
