@@ -42,6 +42,8 @@ For a faster check while editing clock arithmetic or offline caching, run `npm r
 
 The project uses the official `cf` CLI installed by `npm ci`.  Configuration is in `cloudflare.config.ts`.  The production custom domain is `sinceuntil.com`; it must be an active zone in your Cloudflare account, with no conflicting DNS record at the apex.  Check existing DNS before deploying.
 
+The Cloudflare Workers Builds trigger for `cloudflare-d1-sharing` runs `npm run deploy:check` as its deploy command, with an empty build command.  This validates packaging without publishing a preview or changing production traffic.  Do not use `npx wrangler preview` for this repository: it expects a separate Wrangler preview configuration that this `cf` project does not have.  GitHub Actions separately runs `npm test`.
+
 For the first deployment:
 
 ```sh
