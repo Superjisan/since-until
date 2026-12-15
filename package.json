@@ -1,0 +1,28 @@
+{
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
+    "@types/node": "^26.6.12",
+    "cf": "^1.1.0",
+    "miniflare": "^5.20261208.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  },
+  "scripts": {
+    "dev": "cf dev",
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "deploy:check": "cf deploy --dry-run",
+    "test": "npm run build && npm run check && node --test tests/*.test.mjs",
+    "check": "tsc --noEmit",
+    "test:worker": "node --test tests/worker.test.mjs",
+    "db:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000001 --local --mode development",
+    "predev": "npm run db:local",
+    "test:unit": "node --test tests/countdown.test.mjs tests/service-worker.test.mjs"
+  },
+  "name": "since-until",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0 <25"
+  }
+}

@@ -14,7 +14,8 @@
     shareButton: document.getElementById('share-button'),
     shareUrl: document.getElementById('share-url'),
     shareStatus: document.getElementById('share-status'),
-    offlineStatus: document.getElementById('offline-status')
+    offlineStatus: document.getElementById('offline-status'),
+    loadStatus: document.getElementById('load-status')
   };
 
   var EXAMPLES = [
@@ -23,6 +24,10 @@
   ];
 
   var state = loadState();
+  var savedShare = null;
+  var revision = 0;
+  var loadSequence = 0;
+  var sharedClockUnavailable = false;
 
   function defaultModes() {
     var modes = {};
@@ -35,7 +40,7 @@
     if (fromHash) return fromHash;
     try {
       var saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (saved && isFinite(saved.target)) {
+      if (saved && typeof saved.target === 'number' && isFinite(new Date(saved.target).getTime())) {
         return { name: saved.name || '', target: saved.target, modes: Object.assign(defaultModes(), saved.modes) };
       }
     } catch (e) {}
@@ -45,7 +50,7 @@
   function parseHash() {
     var params = new URLSearchParams(location.hash.replace(/^#/, ''));
     var target = Number(params.get('t'));
-    if (!params.has('t') || !isFinite(target)) return null;
+    if (!params.has('t') || !isFinite(new Date(target).getTime())) return null;
     var modes = defaultModes();
     Countdown.UNITS.forEach(function (unit) {
       var code = params.get(UNIT_KEYS[unit]);
@@ -61,22 +66,40 @@
     Countdown.UNITS.forEach(function (unit) {
       if (state.modes[unit] !== 'auto') params.set(UNIT_KEYS[unit], state.modes[unit]);
     });
-    return location.origin + location.pathname + '#' + params.toString();
+    return location.origin + '/#' + params.toString();
   }
 
   function toInputValue(timestamp) {
     var d = new Date(timestamp);
     var pad = function (n) { return String(n).padStart(2, '0'); };
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
-      'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    return String(d.getFullYear()).padStart(4, '0') + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+      'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
   }
 
   function save() {
+    revision++;
+    if (sharedClockUnavailable) els.shareButton.disabled = false;
+    sharedClockUnavailable = false;
+    els.loadStatus.textContent = '';
+    savedShare = null;
+    els.shareStatus.textContent = '';
+    if (new URLSearchParams(location.search).has('clock') || location.pathname.indexOf('/s/') === 0) {
+      history.replaceState(null, '', '/' + location.hash);
+    }
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-    els.shareUrl.value = buildShareUrl();
+    els.shareUrl.value = '';
   }
 
   function render() {
+    els.clock.hidden = sharedClockUnavailable;
+    els.direction.hidden = sharedClockUnavailable;
+    els.targetLabel.hidden = sharedClockUnavailable;
+    els.name.hidden = sharedClockUnavailable || !state.name;
+    if (sharedClockUnavailable) {
+      document.title = 'Shared clock · Since Until';
+      renderExamples();
+      return;
+    }
     var now = new Date();
     var target = new Date(state.target);
     var parts = Countdown.breakdown(now, target);
@@ -184,27 +207,100 @@
   });
 
   els.inputDate.addEventListener('input', function () {
+    els.inputDate.setCustomValidity('');
     var parsed = new Date(els.inputDate.value).getTime();
     if (!isFinite(parsed)) return;
+    var entered = els.inputDate.value;
+    if (entered.length === 16) entered += ':00';
+    if (toInputValue(parsed) !== entered) {
+      els.inputDate.setCustomValidity('This local time does not exist because the clocks change. Please choose another time.');
+      return;
+    }
     state.target = parsed;
     save();
     render();
   });
 
-  els.shareButton.addEventListener('click', function () {
-    var url = buildShareUrl();
-    els.shareUrl.value = url;
-    var done = function () { els.shareStatus.textContent = 'Copied'; };
-    var fallback = function () {
+  els.shareButton.addEventListener('click', async function () {
+    if (!document.getElementById('config').reportValidity()) return;
+    var sharingRevision = revision;
+    var snapshot = JSON.stringify(state);
+    els.shareButton.disabled = true;
+    els.shareStatus.textContent = 'Saving link…';
+    try {
+      var url = savedShare;
+      if (!url) {
+        var response = await fetch('/api/clocks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: snapshot
+        });
+        if (!response.ok) throw new Error('Unable to save');
+        var result = await response.json();
+        if (!/^[A-Za-z0-9_-]{12}$/.test(result.id)) throw new Error('Invalid link');
+        url = location.origin + '/s/' + result.id;
+      }
+      if (revision !== sharingRevision) {
+        els.shareStatus.textContent = 'Clock changed. Copy again to share your changes.';
+        return;
+      }
+      savedShare = url;
+      els.shareUrl.value = url;
+      history.replaceState(null, '', url);
+      try {
+        await navigator.clipboard.writeText(url);
+        els.shareStatus.textContent = 'Saved and copied';
+      } catch (e) {
+        els.shareUrl.select();
+        els.shareStatus.textContent = 'Link saved. Press Ctrl/Cmd+C to copy';
+      }
+    } catch (e) {
+      if (revision !== sharingRevision) return;
+      els.shareUrl.value = buildShareUrl();
       els.shareUrl.select();
-      els.shareStatus.textContent = 'Press Ctrl/Cmd+C to copy';
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).then(done, fallback);
-    } else {
-      fallback();
+      els.shareStatus.textContent = 'Could not save a short link. You can copy the full link above, or try again online.';
+    } finally {
+      els.shareButton.disabled = false;
     }
   });
+
+  async function loadSharedClock() {
+    var params = new URLSearchParams(location.search);
+    var pathMatch = location.pathname.match(/^\/s\/([^/]+)$/);
+    var id = pathMatch ? pathMatch[1] : params.get('clock');
+    if ((!pathMatch && !params.has('clock')) || parseHash()) return;
+    var sequence = ++loadSequence;
+    var loadingRevision = revision;
+    els.loadStatus.textContent = 'Loading shared clock…';
+    sharedClockUnavailable = true;
+    render();
+    els.shareButton.disabled = true;
+    document.getElementById('config').inert = true;
+    try {
+      if (!id || !/^(?:[A-Za-z0-9_-]{12}|[a-f0-9]{32})$/.test(id)) throw new Error('This shared link is invalid. Create your own clock below.');
+      var response = await fetch('/api/clocks/' + id);
+      if (!response.ok) throw new Error(response.status === 404 ? 'This shared clock was not found.' : 'Could not load this shared clock. Reconnect and reload to try again.');
+      var clock = await response.json();
+      if (sequence !== loadSequence || revision !== loadingRevision) return;
+      state = { name: clock.name, target: clock.target, modes: Object.assign(defaultModes(), clock.modes) };
+      els.inputName.value = state.name;
+      els.inputDate.value = toInputValue(state.target);
+      els.unitGrid.querySelectorAll('select').forEach(function (select) { select.value = state.modes[select.dataset.unit]; });
+      save();
+      savedShare = location.origin + '/s/' + id;
+      history.replaceState(null, '', savedShare);
+      els.shareUrl.value = savedShare;
+      els.loadStatus.textContent = '';
+      render();
+    } catch (error) {
+      if (sequence === loadSequence && revision === loadingRevision) els.loadStatus.textContent = error.message || 'Could not load this shared clock. Reconnect and reload to try again.';
+    } finally {
+      if (sequence === loadSequence) {
+        els.shareButton.disabled = sharedClockUnavailable;
+        document.getElementById('config').inert = false;
+      }
+    }
+  }
 
   window.addEventListener('hashchange', function () {
     var fromHash = parseHash();
@@ -247,12 +343,13 @@
   renderThemeToggle();
   buildUnitControls();
   buildExamples();
-  save();
+  els.shareUrl.value = '';
   render();
+  loadSharedClock();
   setInterval(render, 1000);
 
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-    navigator.serviceWorker.register('sw.js').then(function () {
+    navigator.serviceWorker.register('/sw.js').then(function () {
       els.offlineStatus.textContent = 'Works offline. Install it from your browser menu to download it.';
     }, function () {
       els.offlineStatus.textContent = 'Offline caching is unavailable in this browser.';
