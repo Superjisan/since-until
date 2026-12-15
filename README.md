@@ -66,6 +66,8 @@ Use the Workers Free plan to stay within free allowances.  Static asset requests
 
 ## Behavior
 
+Browser icons use the clock artwork in `icons/icon.svg`, with ICO and PNG fallbacks for browser tabs and mobile bookmarks.  After changing that artwork, run `npm run icons:generate` and commit the generated files.  The build copies these files into the public assets and the service worker precaches them.
+
 - The default clock counts down to January 20, 2029 at noon Eastern.  Examples also include September 4, 476 at local midnight (proleptic Gregorian).
 - Auto mode hides leading zero units and hides hours, minutes, and seconds beyond 20 years.  Each unit can also be forced to Show or Hide.
 - The theme follows the system until the toggle is used.  Browser preferences are saved locally.
