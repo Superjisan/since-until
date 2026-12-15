@@ -1,6 +1,7 @@
 {
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.0.3",
+    "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^26.6.12",
     "cf": "^1.1.0",
     "miniflare": "^5.20261208.1",
@@ -17,7 +18,8 @@
     "test:worker": "node --test tests/worker.test.mjs",
     "db:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000001 --local --mode development",
     "predev": "npm run db:local",
-    "test:unit": "node --test tests/countdown.test.mjs tests/service-worker.test.mjs"
+    "test:unit": "node --test tests/countdown.test.mjs tests/service-worker.test.mjs",
+    "icons:generate": "node scripts/generate-icons.mjs"
   },
   "name": "since-until",
   "private": true,

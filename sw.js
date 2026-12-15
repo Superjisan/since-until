@@ -1,4 +1,4 @@
-const CACHE_NAME = 'since-until-v5';
+const CACHE_NAME = 'since-until-v6';
 const ASSETS = [
   './',
   'index.html',
@@ -6,7 +6,12 @@ const ASSETS = [
   'js/countdown.js',
   'js/app.js',
   'manifest.webmanifest',
-  'icons/icon.svg'
+  'icons/icon.svg',
+  'favicon.ico',
+  'apple-touch-icon.png',
+  'icons/icon-32.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {

@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 import { cloudflare } from '@cloudflare/vite-plugin';
 
 mkdirSync('.site', { recursive: true });
-for (const file of ['index.html', 'js', 'css', 'icons', 'manifest.webmanifest', 'sw.js']) {
+for (const file of ['index.html', 'js', 'css', 'icons', 'manifest.webmanifest', 'sw.js', 'favicon.ico', 'apple-touch-icon.png']) {
   cpSync(file, `.site/${file}`, { recursive: true });
 }
 
