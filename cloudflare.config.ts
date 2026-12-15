@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => ({
       ASSETS: bindings.assets(),
       DB: bindings.d1({
         name: 'since-until-clocks',
-        id: mode === 'development' ? '00000000-0000-4000-8000-000000000001' : '5d5fa3be-4ca8-4efd-8858-0950acdf13bf',
+        id: mode === 'development' ? '00000000-0000-4000-8000-000000000001' : process.env.CLOUDFLARE_D1_DATABASE_ID,
       }),
       SHARE_LIMITER: bindings.rateLimit({ namespace: '1001', simple: { limit: 10, period: 60 } }),
     },

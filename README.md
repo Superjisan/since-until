@@ -51,16 +51,16 @@ npx cf auth login
 npx cf auth whoami
 ```
 
-Cloudflare selects the account from your authenticated profile.  If your credentials cover multiple accounts, set `CLOUDFLARE_ACCOUNT_ID` in your shell or CI environment.  The existing production database ID is pinned in `cloudflare.config.ts`.  Apply pending migrations to that database before deploying:
+Cloudflare selects the account from your authenticated profile.  If your credentials cover multiple accounts, set `CLOUDFLARE_ACCOUNT_ID` in your shell or CI environment.  Set `CLOUDFLARE_D1_DATABASE_ID` to the existing production database ID in that environment as well.  Apply pending migrations to that database before deploying:
 
 ```sh
-npx cf d1 migrations apply 5d5fa3be-4ca8-4efd-8858-0950acdf13bf
+npx cf d1 migrations apply <DATABASE_ID>
 npm test
 npm run deploy:check
 npm run deploy -- --secrets-file .dev.vars.production
 ```
 
-`npm run deploy:check` packages and previews deployment without publishing it.  Remote migrations change the production database; local development always uses a separate database ID.  Future deployments reuse the existing database and apply any new migrations before publishing.  To deploy a separate copy in another account, select that account through your profile or `CLOUDFLARE_ACCOUNT_ID`, create its database with `npx cf d1 create --name since-until-clocks`, and update the production database ID and domain in `cloudflare.config.ts` first.
+Replace `<DATABASE_ID>` with the existing database identifier from your Cloudflare dashboard.  `npm run deploy:check` packages and previews deployment without publishing it.  Remote migrations change the production database; local development always uses a separate database ID.  Future deployments reuse the existing database and apply any new migrations before publishing.  To deploy a separate copy in another account, select that account through your profile or `CLOUDFLARE_ACCOUNT_ID`, create its database with `npx cf d1 create --name since-until-clocks`, set its ID through `CLOUDFLARE_D1_DATABASE_ID`, and update the domain in `cloudflare.config.ts` first.
 
 Use the Workers Free plan to stay within free allowances.  Static asset requests are free and unlimited; dynamic requests are limited to 100,000/day with 10 ms CPU per invocation.  D1 Free includes 5 million rows read/day, 100,000 rows written/day, and 5 GB total account storage (individual database limits also apply).  The clock ticks entirely in the browser; database access occurs when saving or opening a saved clock.  Free-tier limits can make saved links temporarily unavailable when exhausted.  See [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) for current limits.  This configuration does not upgrade the account plan.
 
