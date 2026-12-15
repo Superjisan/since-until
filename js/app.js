@@ -392,7 +392,5 @@
     }, function () {
       els.offlineStatus.textContent = 'Offline caching is unavailable in this browser.';
     });
-  } else {
-    els.offlineStatus.textContent = 'Running from a file: it works offline as long as you keep this folder.';
   }
 })();
