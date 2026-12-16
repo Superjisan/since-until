@@ -12,14 +12,20 @@
     try { referrer = new URL(document.referrer).origin + '/'; } catch {}
     window.dataLayer = window.dataLayer || [];
     window.gtag = function () { window.dataLayer.push(arguments); };
-    window.gtag('js', new Date());
-    window.gtag('config', measurementId, {
+    const page = {
       page_title: 'Since Until',
       page_location: location.origin + pagePath,
       page_referrer: referrer,
+    };
+    window.gtag('set', page);
+    window.gtag('js', new Date());
+    window.gtag('config', measurementId, {
+      ...page,
+      send_page_view: false,
       allow_google_signals: false,
       allow_ad_personalization_signals: false,
     });
+    window.gtag('event', 'page_view', page);
     const script = document.createElement('script');
     script.async = true;
     script.referrerPolicy = 'origin';

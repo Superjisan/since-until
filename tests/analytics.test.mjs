@@ -29,7 +29,7 @@ test('Analytics strips clock details and referrer paths from page data', async (
     const result = await track('https://sinceuntil.com' + path);
     assert.equal(result.scripts.length, 1);
     assert.equal(result.scripts[0].referrerPolicy, 'origin');
-    const [command, id, config] = result.events[1];
+    const [command, id, config] = result.events[2];
     assert.equal(command, 'config');
     assert.equal(id, 'G-TESTONLY');
     assert.equal(config.page_title, 'Since Until');
@@ -37,6 +37,12 @@ test('Analytics strips clock details and referrer paths from page data', async (
     assert.equal(config.page_referrer, 'https://example.com/');
     assert.equal(config.allow_google_signals, false);
     assert.equal(config.allow_ad_personalization_signals, false);
+    assert.equal(config.send_page_view, false);
+    assert.equal(result.events[0][0], 'set');
+    assert.equal(result.events[0][1].page_title, 'Since Until');
+    assert.equal(result.events[3][0], 'event');
+    assert.equal(result.events[3][1], 'page_view');
+    assert.equal(result.events[3][2].page_title, 'Since Until');
     assert.doesNotMatch(JSON.stringify(result), /Personal|private-id|date=123/);
   }
 });

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'since-until-v7';
+const CACHE_NAME = 'since-until-v8';
 const ASSETS = [
   './',
   'index.html',
