@@ -54,7 +54,10 @@ export default {
     }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     try {
-      if (url.pathname === '/api/config' && request.method === 'GET') return json({ sitekey: env.TURNSTILE_SITEKEY });
+      if (url.pathname === '/api/config' && request.method === 'GET') return json({
+        sitekey: env.TURNSTILE_SITEKEY,
+        measurementId: url.hostname === 'sinceuntil.com' ? (env.GA_MEASUREMENT_ID || '') : '',
+      });
       if (url.pathname === '/api/clocks') {
         if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405, { allow: 'POST' });
         const origin = request.headers.get('origin');

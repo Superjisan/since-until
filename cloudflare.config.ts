@@ -10,6 +10,7 @@ export default defineConfig(({ mode }) => ({
     assets: { runWorkerFirst: ['/api/*', '/s/*'] },
     env: {
       TURNSTILE_SECRET: bindings.secret(),
+      GA_MEASUREMENT_ID: bindings.secret(),
       TURNSTILE_SITEKEY: bindings.text('0x4AAAAAAGxqQRYL_hEK-anV'),
       TURNSTILE_HOSTNAMES: bindings.text(mode === 'development' ? 'localhost,127.0.0.1' : 'sinceuntil.com'),
       ASSETS: bindings.assets(),

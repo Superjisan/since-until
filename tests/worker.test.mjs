@@ -13,6 +13,7 @@ config.env.DB = { type: 'd1', id: 'test-clocks' };
 config.assets.directory = `${output}/assets`;
 config.assets.hasUserWorker = true;
 config.env.TURNSTILE_SECRET = { type: 'text', value: 'test-only-secret' };
+config.env.GA_MEASUREMENT_ID = { type: 'text', value: 'G-TESTONLY' };
 const usedTokens = new Set();
 const mf = new Miniflare({ workers: [{ config, dev: { stripCfConnectingIp: false, outboundService: {
   type: 'fetcher', handler: async (request) => {
@@ -42,6 +43,16 @@ before(async () => {
   }
 });
 after(() => mf.dispose());
+
+test('public configuration serves the measurement ID only on the production hostname', async () => {
+  const response = await mf.dispatchFetch('https://sinceuntil.com/api/config');
+  const config = await response.json();
+  assert.equal(config.measurementId, 'G-TESTONLY');
+  assert.equal(config.TURNSTILE_SECRET, undefined);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const local = await mf.dispatchFetch('http://localhost/api/config');
+  assert.equal((await local.json()).measurementId, '');
+});
 
 test('D1 persists the exact instant, name, and unit settings across requests', async () => {
   const response = await create();

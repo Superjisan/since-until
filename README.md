@@ -64,7 +64,13 @@ Replace `<DATABASE_ID>` with the existing database identifier from your Cloudfla
 
 Use the Workers Free plan to stay within free allowances.  Static asset requests are free and unlimited; dynamic requests are limited to 100,000/day with 10 ms CPU per invocation.  D1 Free includes 5 million rows read/day, 100,000 rows written/day, and 5 GB total account storage (individual database limits also apply).  The clock ticks entirely in the browser; database access occurs when saving or opening a saved clock.  Free-tier limits can make saved links temporarily unavailable when exhausted.  See [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) for current limits.  This configuration does not upgrade the account plan.
 
-## Behavior
+## Visitor analytics
+
+Production uses Google Analytics for visitor counts and basic engagement. Set `GA_MEASUREMENT_ID` in the ignored `.dev.vars.production` secrets file before deployment. Its value is intentionally absent from source control; no stream ID is needed by the app. The Worker exposes the measurement ID through `/api/config` because browsers need it to send analytics. It is a public identifier, not an authentication credential. Leave it unset locally; tracking runs only on `https://sinceuntil.com`.
+
+Keep enhanced measurement disabled in the Google Analytics web stream. The app sends a fixed page title, strips queries and hashes, groups saved links under `/s/`, and reduces referrers to their origin. Clock names, chosen dates, and individual share IDs are excluded from configured page data. Google advertising signals and ad personalization are disabled. Blocked or unavailable analytics never prevent the app from working. Follow [Google's pageview configuration guide](https://developers.google.com/analytics/devguides/collection/ga4/views) when changing this setup.
+
+## App behavior
 
 Browser icons use the clock artwork in `icons/icon.svg`, with ICO and PNG fallbacks for browser tabs and mobile bookmarks.  After changing that artwork, run `npm run icons:generate` and commit the generated files.  The build copies these files into the public assets and the service worker precaches them.
 
