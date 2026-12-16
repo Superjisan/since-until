@@ -1,9 +1,10 @@
-const CACHE_NAME = 'since-until-v6';
+const CACHE_NAME = 'since-until-v7';
 const ASSETS = [
   './',
   'index.html',
   'css/style.css',
   'js/countdown.js',
+  'js/analytics.js',
   'js/app.js',
   'manifest.webmanifest',
   'icons/icon.svg',
